@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ college.FEST_NAME }} - Chatbot</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<style>
+    body { background: #f4f6fb; }
+    .navbar-brand { font-weight: 700; }
+    .hero {
+        background: linear-gradient(135deg, #4e54c8, #8f94fb);
+        color: #fff; border-radius: 0 0 20px 20px;
+        padding: 40px 20px; margin-bottom: 25px;
+    }
+    .card { border: none; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    .event-category-title { font-weight: 700; margin-top: 15px; }
+    .event-chip {
+        display: inline-block; padding: 8px 14px; margin: 4px;
+        border-radius: 20px; border: 1px solid #ccc; cursor: pointer;
+        font-size: 0.9rem; user-select: none; transition: 0.15s;
+    }
+    .event-chip.selected { background: #4e54c8; color: #fff; border-color: #4e54c8; }
+    .chat-window, .faq-window {
+        height: 380px; overflow-y: auto; background: #fff;
+        border-radius: 10px; padding: 15px; border: 1px solid #e5e5e5;
+    }
+    .msg { margin-bottom: 10px; max-width: 80%; padding: 8px 12px; border-radius: 12px; }
+    .msg.user { background: #4e54c8; color: #fff; margin-left: auto; border-bottom-right-radius: 2px; }
+    .msg.bot { background: #eef0fb; color: #222; margin-right: auto; border-bottom-left-radius: 2px; }
+    .badge-source { font-size: 0.65rem; opacity: 0.7; display: block; margin-top: 3px; }
+    #regResult, #idErrorText { white-space: pre-wrap; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .status-online { background: #2ecc71; }
+    .status-offline { background: #e74c3c; }
+    footer { padding: 20px 0; text-align: center; color: #888; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container">
+    <a class="navbar-brand" href="#"><i class="fa-solid fa-graduation-cap"></i> {{ college.NAME }}</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link active" href="#" data-tab="events">Events</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-tab="register">Register</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-tab="faq">FAQ</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-tab="chat">AI Assistant</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-tab="about">About / Contact</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="hero text-center">
+  <h1><i class="fa-solid fa-star"></i> {{ college.FEST_NAME }}</h1>
+  <p class="mb-1">{{ college.LOCATION }}</p>
+  <p class="mb-0">
+    <span class="status-dot" id="llmStatusDot"></span>
+    <span id="llmStatusText">Checking AI Assistant status...</span>
+  </p>
+</div>
+
+<div class="container pb-5">
+
+  <!-- EVENTS TAB -->
+  <div class="tab-pane" id="tab-events">
+    <div class="card p-4">
+      <h4><i class="fa-solid fa-calendar-star"></i> Event Categories</h4>
+      <p class="text-muted">Browse all events, or search for a specific one below.</p>
+      <div class="input-group mb-3" style="max-width:400px;">
+        <input type="text" id="eventSearchInput" class="form-control" placeholder="Search event name...">
+        <button class="btn btn-primary" id="eventSearchBtn">Search</button>
+      </div>
+      <div id="eventSearchResult" class="alert alert-info d-none"></div>
+
+      {% for cat in events %}
+      <div class="event-category-title">{{ cat.icon }} {{ cat.category }}</div>
+      <div>
+        {% for ev in cat.events %}
+        <span class="badge bg-light text-dark border me-1 mb-1 p-2">{{ ev }}</span>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- REGISTER TAB -->
+  <div class="tab-pane d-none" id="tab-register">
+    <div class="card p-4">
+      <h4><i class="fa-solid fa-user-plus"></i> Student Registration</h4>
+      <form id="regForm">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Full Name</label>
+            <input type="text" class="form-control" name="full_name" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">College Name</label>
+            <input type="text" class="form-control" name="college_name" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Student ID / USN</label>
+            <input type="text" class="form-control" name="student_id">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Department</label>
+            <input type="text" class="form-control" name="department" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Year of Study</label>
+            <select class="form-select" name="year_of_study" required>
+              <option value="">Select</option>
+              <option value="1">1st Year</option>
+              <option value="2">2nd Year</option>
+              <option value="3">3rd Year</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Mobile Number</label>
+            <input type="text" class="form-control" name="mobile_number" maxlength="10" required>
+          </div>
+          <div class="col-md-12">
+            <label class="form-label">Email Address</label>
+            <input type="email" class="form-control" name="email" required>
+          </div>
+          <div class="col-md-12">
+            <label class="form-label">College ID Card Image</label>
+            <input type="file" class="form-control" name="id_card" accept="image/*" required>
+          </div>
+        </div>
+
+        <hr>
+        <h6>Select Event(s)</h6>
+        {% for cat in events %}
+        <div class="event-category-title">{{ cat.icon }} {{ cat.category }}</div>
+        <div class="mb-2">
+          {% for ev in cat.events %}
+          <span class="event-chip" data-event="{{ ev }}">{{ ev }}</span>
+          {% endfor %}
+        </div>
+        {% endfor %}
+
+        <div class="mt-3">
+          <strong>Selected:</strong> <span id="selectedEventsText">None</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary mt-4">
+          <i class="fa-solid fa-paper-plane"></i> Submit Registration
+        </button>
+      </form>
+      <div id="regResult" class="mt-3"></div>
+    </div>
+  </div>
+
+  <!-- FAQ TAB -->
+  <div class="tab-pane d-none" id="tab-faq">
+    <div class="card p-4">
+      <h4><i class="fa-solid fa-circle-question"></i> Frequently Asked Questions</h4>
+      <div id="faqQuickList" class="mb-3"></div>
+      <div class="faq-window" id="faqWindow"></div>
+      <form id="faqForm" class="d-flex mt-3 gap-2">
+        <input type="text" id="faqInput" class="form-control" placeholder="Type your question...">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CHAT TAB -->
+  <div class="tab-pane d-none" id="tab-chat">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center">
+        <h4><i class="fa-solid fa-robot"></i> AI Assistant (Llama 3.2)</h4>
+        <button class="btn btn-sm btn-outline-secondary" id="resetChatBtn">Reset Chat</button>
+      </div>
+      <div class="chat-window mt-2" id="chatWindow"></div>
+      <form id="chatForm" class="d-flex mt-3 gap-2">
+        <input type="text" id="chatInput" class="form-control" placeholder="Ask about the fest, events, or registration...">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ABOUT/CONTACT TAB -->
+  <div class="tab-pane d-none" id="tab-about">
+    <div class="card p-4">
+      <h4><i class="fa-solid fa-circle-info"></i> About {{ college.NAME }}</h4>
+      <p><strong>College:</strong> {{ college.NAME }}</p>
+      <p><strong>Location:</strong> {{ college.LOCATION }}</p>
+      <p><strong>Fest:</strong> {{ college.FEST_NAME }}</p>
+      <hr>
+      <h5><i class="fa-solid fa-address-book"></i> Contact Organizers</h5>
+      <p><i class="fa-solid fa-envelope"></i> {{ college.ORGANIZER_EMAIL }}</p>
+      <p><i class="fa-solid fa-phone"></i> {{ college.ORGANIZER_PHONE }}</p>
+      <p><i class="fa-solid fa-location-dot"></i> {{ college.VENUE }}</p>
+    </div>
+  </div>
+
+</div>
+
+<footer>&copy; {{ college.FEST_YEAR }} {{ college.NAME }}, {{ college.LOCATION }}</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script>
+// ---------- TAB NAVIGATION ----------
+document.querySelectorAll(".nav-link").forEach(link => {
+  link.addEventListener("click", e => {
+    e.preventDefault();
+    document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
+    link.classList.add("active");
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("d-none"));
+    document.getElementById("tab-" + link.dataset.tab).classList.remove("d-none");
+  });
+});
+document.getElementById("tab-events").classList.remove("d-none");
+
+// ---------- STATUS CHECK ----------
+fetch("/api/status").then(r => r.json()).then(data => {
+  const dot = document.getElementById("llmStatusDot");
+  const text = document.getElementById("llmStatusText");
+  if (data.llm_available) {
+    dot.classList.add("status-online");
+    text.textContent = "AI Assistant (Llama 3.2) is online";
+  } else {
+    dot.classList.add("status-offline");
+    text.textContent = "AI Assistant is offline - built-in FAQ still works";
+  }
+});
+
+// ---------- EVENT SEARCH ----------
+document.getElementById("eventSearchBtn").addEventListener("click", () => {
+  const name = document.getElementById("eventSearchInput").value.trim();
+  const box = document.getElementById("eventSearchResult");
+  if (!name) return;
+  fetch("/api/event-details?name=" + encodeURIComponent(name))
+    .then(r => r.json())
+    .then(data => {
+      box.classList.remove("d-none");
+      if (data.found) {
+        box.className = "alert alert-success";
+        box.innerHTML = `<strong>${data.event}</strong><br>Category: ${data.category}<br>Venue: ${data.venue}`;
+      } else {
+        box.className = "alert alert-warning";
+        box.textContent = "Event not found. Please check the spelling and try again.";
+      }
+    });
+});
+
+// ---------- EVENT CHIP SELECTION (Registration) ----------
+let selectedEvents = new Set();
+document.querySelectorAll(".event-chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    const ev = chip.dataset.event;
+    if (selectedEvents.has(ev)) {
+      selectedEvents.delete(ev);
+      chip.classList.remove("selected");
+    } else {
+      selectedEvents.add(ev);
+      chip.classList.add("selected");
+    }
+    document.getElementById("selectedEventsText").textContent =
+      selectedEvents.size ? Array.from(selectedEvents).join(", ") : "None";
+  });
+});
+
+// ---------- REGISTRATION SUBMIT ----------
+document.getElementById("regForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const form = e.target;
+  const resultBox = document.getElementById("regResult");
+  resultBox.innerHTML = "";
+
+  if (selectedEvents.size === 0) {
+    resultBox.innerHTML = `<div class="alert alert-danger">Please select at least one event.</div>`;
+    return;
+  }
+
+  const formData = new FormData(form);
+  formData.append("selected_events", Array.from(selectedEvents).join("||"));
+
+  const submitBtn = form.querySelector("button[type=submit]");
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Verifying ID card...`;
+
+  fetch("/api/register", { method: "POST", body: formData })
+    .then(r => r.json().then(data => ({ status: r.status, data })))
+    .then(({ status, data }) => {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Submit Registration`;
+      if (data.success) {
+        resultBox.innerHTML = `
+          <div class="alert alert-success">
+            <h5><i class="fa-solid fa-circle-check"></i> Registration Successful!</h5>
+            <p><strong>Registration ID:</strong> ${data.registration_id}</p>
+            <p><strong>Name:</strong> ${data.full_name}</p>
+            <p><strong>College:</strong> ${data.college_name}</p>
+            <p><strong>Events:</strong> ${data.selected_events.join(", ")}</p>
+            <p><strong>Status:</strong> ${data.status}</p>
+          </div>`;
+        form.reset();
+        selectedEvents.clear();
+        document.querySelectorAll(".event-chip").forEach(c => c.classList.remove("selected"));
+        document.getElementById("selectedEventsText").textContent = "None";
+      } else {
+        const errs = Object.values(data.errors || {}).join("<br>");
+        resultBox.innerHTML = `<div class="alert alert-danger"><strong>Registration failed:</strong><br>${errs}</div>`;
+      }
+    })
+    .catch(() => {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Submit Registration`;
+      resultBox.innerHTML = `<div class="alert alert-danger">Something went wrong. Please try again.</div>`;
+    });
+});
+
+// ---------- FAQ ----------
+fetch("/api/faq-list").then(r => r.json()).then(data => {
+  const list = document.getElementById("faqQuickList");
+  data.questions.forEach(q => {
+    const btn = document.createElement("button");
+    btn.className = "btn btn-sm btn-outline-primary me-1 mb-1";
+    btn.textContent = q;
+    btn.addEventListener("click", () => askFaq(q));
+    list.appendChild(btn);
+  });
+});
+
+function appendMsg(containerId, text, who, source) {
+  const win = document.getElementById(containerId);
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  if (source) {
+    const badge = document.createElement("span");
+    badge.className = "badge-source";
+    badge.textContent = source === "llama3.2" ? "Powered by Llama 3.2" : "";
+    div.appendChild(badge);
+  }
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+}
+
+function askFaq(question) {
+  appendMsg("faqWindow", question, "user");
+  fetch("/api/faq", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question })
+  }).then(r => r.json()).then(data => {
+    appendMsg("faqWindow", data.answer, "bot", data.source);
+  });
+}
+
+document.getElementById("faqForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = document.getElementById("faqInput");
+  const q = input.value.trim();
+  if (!q) return;
+  askFaq(q);
+  input.value = "";
+});
+
+// ---------- AI ASSISTANT CHAT ----------
+document.getElementById("chatForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = document.getElementById("chatInput");
+  const msg = input.value.trim();
+  if (!msg) return;
+  appendMsg("chatWindow", msg, "user");
+  input.value = "";
+
+  fetch("/api/chat", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: msg })
+  }).then(r => r.json()).then(data => {
+    appendMsg("chatWindow", data.reply, "bot", "llama3.2");
+  }).catch(() => {
+    appendMsg("chatWindow", "Something went wrong. Please try again.", "bot");
+  });
+});
+
+document.getElementById("resetChatBtn").addEventListener("click", () => {
+  fetch("/api/chat/reset", { method: "POST" }).then(() => {
+    document.getElementById("chatWindow").innerHTML = "";
+  });
+});
+</script>
+</body>
+</html>
